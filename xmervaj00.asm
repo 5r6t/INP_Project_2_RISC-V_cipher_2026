@@ -6,85 +6,53 @@
 ## version 3 or later. See the LICENSE file for details.
 ##############################################################
 
-# -- Decision tree --
-#
-#           --- a
-#	 --- e -|
-#    |      --- i
-# o -|
-#    --- u --- y
-#
-
+# Skeleton, don't touch
 msg:
   .asciiz "azazelabzula"
 
 result:
   .zero 128
 
+# Code
 li t0, msg # read pointer #DEBUG"Read pointer: ${t0}"
 li t1, result # write pointer #DEBUG"Write pointer: ${t1}"
 
-# Load ASCII values
-li   t3, 97           # a
-li   t4, 101          # e
-li   t5, 105          # i
-li   t6, 111          # o
-li   a0, 117          # u
-li   a1, 121          # y
-li 	 a2, 122          # key starts at z #DEBUG"Initial key: ${a2}"
+# By calculating vowel - 97, we get positions for bitmask: 
+# a => 0, e => 4, i => 8, o => 14, u => 20, y => 24
+# (0000 y/0001 u/0001 0000 o/0100 i/0001 e/0001 a/0001)_{bin}
+# (0 1 1 0 4 1 1 1)_{hex}
+li t3, 0x01104111 # 32-bit mask
+
+li t4, 97 # constant 'a'
+li t5, 122 # key starts at 'z'
+li t6, 122 # constant 'z'
 
 loop:
     lbu  t2, 0(t0)        #DEBUG"Current character: ${t2}"
     addi t0, t0, 1        # advance read pointer while waiting
     beqz t2, done         # exit if null terminator
 
-# Tree
-o_branch:
-    blt  t2, t6, e_branch # if char < o, go left to e
-    bgt  t2, t6, u_branch # if char > o, go right to u
-    j    is_vowel
-
-e_branch:
-    blt  t2, t4, a_branch # if char < e, go left to a
-    bgt  t2, t4, i_branch # if char > e, go right to i
-    j    is_vowel
-
-a_branch: 
-    beq  t2, t3, is_vowel # check if not a
-    j    not_vowel
-
-i_branch: 
-    beq  t2, t5, is_vowel # check if not i
-    j    not_vowel
-
-u_branch:
-    bgt  t2, a0, y_branch # if char > u, go right to y
-    blt  t2, a0, not_vowel# if o < char < u, its a consonant
-    j    is_vowel
-
-y_branch:
-    beq  t2, a1, is_vowel  # check if not y
-    j    not_vowel
-
-# Action Handlers
-is_vowel:
-	# key to offset 
-	addi a3, a2, -96      #DEBUG"Shift offset: ${a3}"
-    # char = char + offset 
-	add  t2, t2, a3       #DEBUG"Character after shift: ${t2}"
-    li   a3, 122          # load z into a3
-    ble  t2, a3, no_wrap # if char + key <= z, keep char + key
-	# wrap around
-    addi t2, t2, -26      #DEBUG"Character wrapped: ${t2}"
-no_wrap:
-    j    store_char
+	sub a0, t2, t4 # position in the alphabet: a0 = char - 97
+	srl a0, t3, a0 # shift bitmask by position to the left
+	andi a0, a0, 1 # apply mask
+	bnez a0, is_vowel
 
 not_vowel: # store as a next key
-	mv a2, t2 #DEBUG"New key: ${a2}"
+	mv t5, t2 #DEBUG"New key: ${t5}"
+	j store_char
 
-store_char: # write to result, advance write pointer
-    sb   t2, 0(t1) #DEBUG"Stored character: ${t2}"
-    addi t1, t1, 1
+is_vowel:
+	addi a1, t5, -96
+	add  t2, t2, a1 #DEBUG"Character after shift: ${t2}"
+
+	slt a1, t6, t2 #DEBUG"a1 = 1 if 122 < char, else 0. Result: ${a1}"
+	neg a1, a1 # either 0s of Fs
+	andi a1, a1, 26 #DEBUG"Subtracting ${a1} from shifted character"
+	sub t2, t2, a1
+
+store_char: 		# write to result, advance write pointer
+    sb   t2, 0(t1) 	#DEBUG"Stored character: ${t2}"
+    addi t1, t1, 1 	# advance write pointer
 
 next_char:
     j    loop
