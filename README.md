@@ -85,7 +85,11 @@ result:
 
 [RISC-V Simulator Repository](https://github.com/Sekky61/riscv-sim)
 
+## Evaluation
+Final result: 10/10 points
+
 ## License
+Any files not created by Jaroslav Mervart are governed by their own licenses and must be used accordingly.
 
 This project is licensed under the GNU General Public License v3.0 or later.
 
